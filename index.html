@@ -66,7 +66,7 @@ h1 small{color:var(--muted);font-weight:400;font-size:13px;margin-left:6px}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .row+.row{margin-top:10px}
 label{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
-select,input[type=number],input[type=search],#viewPort input:not([type]),#maPn{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit;font-size:13px}
+select,input[type=number],input[type=search],#viewPort input:not([type]),#viewTgt input:not([type]),#maPn{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit;font-size:13px}
 input[type=number]{width:64px}
 button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}
 button:hover{border-color:var(--accent)}
@@ -412,6 +412,7 @@ body.compact .stat{padding:7px 10px} body.compact .stat .v{font-size:18px}
 .stat .v.s{font-size:17px}
 label[hidden]{display:none!important}
 .pftbl{min-width:0;font-size:12.5px}
+#tgtBody .pftbl td:first-child{text-align:left}
 .pftbl.magrid{width:100%;table-layout:fixed}.pftbl.magrid th,.pftbl.magrid td{text-align:center;padding:6px 4px}.pftbl.magrid th.l,.pftbl.magrid td.l{text-align:left;width:54px}.pftbl.magrid td[data-t]{user-select:none}
 .mafun{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center;font-size:12px}.mafun .fc{background:var(--panel2);border-radius:5px;padding:3px 8px;cursor:pointer;color:var(--muted)}.mafun .fc b{font-family:var(--mono);color:var(--text)}.mafun .fc.zero{background:var(--bear-bg);color:var(--bear)}.mafun .fc.zero b{color:var(--bear)}
 #maPre button.on{background:var(--accent);color:#fff}
@@ -516,6 +517,7 @@ footer{color:var(--muted);font-size:12px;margin-top:12px}
     <button role="tab" data-view="ma">Moving Averages</button>
     <button role="tab" data-view="journal">Journal</button>
     <button role="tab" data-view="port">Portfolios</button>
+    <button role="tab" data-view="tgt">Targets</button>
   </nav>
 
   <div id="err" class="err"></div>
@@ -1040,6 +1042,23 @@ footer{color:var(--muted);font-size:12px;margin-top:12px}
       <li><b>Risk share</b> is each coin's share of the portfolio's variance. A coin with 10% weight can carry 25% of the risk. Compare it with the weight column.</li>
       <li><b>Eff. coins</b> is 1 ÷ Σ(weight²): the number of equally weighted coins that would be as concentrated. Flags warn about a dominant coin, one sector, thin volume and heavy funding.</li>
       <li>If a coin has less history than the window, the window shrinks to the shortest history and the status line says so. Coins not on Binance USDT-M perpetuals cannot be priced.</li>
+    </ul></details></div>
+  </div>
+  <div id="viewTgt" hidden>
+    <div class="panel" style="border-left:3px solid var(--warn)"><b>Scenario arithmetic, not a forecast or advice.</b> <span class="mu">Price = total crypto market cap × the coin's share of it ÷ its future circulating supply. The result is only as good as the three assumptions you set.</span></div>
+    <div class="panel"><div class="row" style="gap:10px;flex-wrap:wrap;align-items:center">
+      <label>Coin <input id="tgtQ" placeholder="VVV, venice-token…" style="width:170px"></label>
+      <label>Horizon <select id="tgtMo"><option value="6">6 months</option><option value="12" selected>12 months</option><option value="24">24 months</option></select></label>
+      <button id="tgtGo" class="primary">Load</button><span id="tgtSt" class="mu"></span>
+    </div></div>
+    <div id="tgtBody"></div>
+    <div class="panel"><details data-help="tgt"><summary>How to read the Targets tab</summary><ul>
+      <li><b>The formula.</b> Target price = total crypto market cap × the coin's share of it ÷ circulating supply at the end of the horizon. Each column changes the three inputs by a percentage from today's values.</li>
+      <li><b>Share of the total</b> is the weakest guess: it is the coin's market cap divided by the whole market's. The note under the table shows its range over the last year so you can see whether a guess is realistic.</li>
+      <li><b>Net supply growth</b> is emissions minus burns, per year. It starts at the last 90 days annualised. If emissions are being cut or tokens burned, the past rate overstates the future, so edit it. FDV uses today's total or maximum supply.</li>
+      <li><b>What must happen</b> turns it around: for a price you have in mind, the total market cap needed (with the share as in Base), or the share needed (with the total as in Base).</li>
+      <li>Bear and bull start at a typical bad and good day of the last year (10th and 90th percentile). That needs the Macro tab's history; otherwise fixed starting values are used. Every value is editable and your edits are remembered per coin.</li>
+      <li>Data comes from CoinGecko's free service, which is slow and rate-limited: loading takes up to half a minute the first time. Use the CoinGecko id if a symbol picks the wrong coin.</li>
     </ul></details></div>
   </div>
   <div id="viewJournal" hidden>
@@ -3127,8 +3146,8 @@ function exportCSV(){
 /* ---------- Views ---------- */
 function setView(v){
   S.view = v;
-  $('viewTrend').hidden = v !== 'trend'; $('viewSectors').hidden = v !== 'sectors'; $('viewJournal').hidden = v !== 'journal'; $('viewMap').hidden = v !== 'map'; $('viewLiq').hidden = v !== 'liq'; $('viewMacro').hidden = v !== 'macro'; $('viewDiv').hidden = v !== 'div'; $('viewTa').hidden = v !== 'ta'; $('viewPos').hidden = v !== 'pos'; $('viewMa').hidden = v !== 'ma'; $('viewPort').hidden = v !== 'port';   [...$('tabs').children].forEach(b => { b.classList.toggle('on', b.dataset.view === v); b.setAttribute('aria-selected', b.dataset.view === v); });
-  $('viewName').textContent = {macro: 'Macro', div: 'Divergences', ta: 'Technical Analysis', liq: 'Liquidation Map', pos: 'Positioning', ma: 'Moving Averages', port: 'Portfolios', map: 'Market Map', trend: 'Crypto Scanner', sectors: 'Sector Flow', journal: 'Signal Journal'}[v];
+  $('viewTrend').hidden = v !== 'trend'; $('viewSectors').hidden = v !== 'sectors'; $('viewJournal').hidden = v !== 'journal'; $('viewMap').hidden = v !== 'map'; $('viewLiq').hidden = v !== 'liq'; $('viewMacro').hidden = v !== 'macro'; $('viewDiv').hidden = v !== 'div'; $('viewTa').hidden = v !== 'ta'; $('viewPos').hidden = v !== 'pos'; $('viewMa').hidden = v !== 'ma'; $('viewPort').hidden = v !== 'port'; $('viewTgt').hidden = v !== 'tgt';   [...$('tabs').children].forEach(b => { b.classList.toggle('on', b.dataset.view === v); b.setAttribute('aria-selected', b.dataset.view === v); });
+  $('viewName').textContent = {macro: 'Macro', div: 'Divergences', ta: 'Technical Analysis', liq: 'Liquidation Map', pos: 'Positioning', ma: 'Moving Averages', port: 'Portfolios', tgt: 'Targets', map: 'Market Map', trend: 'Crypto Scanner', sectors: 'Sector Flow', journal: 'Signal Journal'}[v];
   try { localStorage.setItem('onslaught-view', v); } catch {}
   if (v === 'sectors') renderSectors();
   clearTimeout(LAZY.t); if (v !== 'journal' && LAZY.loaded) LAZY.t = setTimeout(jUnload, 45000);
@@ -3140,6 +3159,7 @@ function setView(v){
   if (v !== 'pos') btStop(); else posEnter();
   if (v === 'ma') maEnter();
   if (v === 'port') pfoEnter();
+  if (v === 'tgt') tgtEnter();
   if (v === 'sectors' && !SEC.rows.length && !SEC.loading) loadSectors();
   if (v === 'ta' && !ANA.sym && ANA.recent && ANA.recent[0]) anaOpen(ANA.recent[0]);
   if (v === 'ta') anaEnter();
@@ -3659,6 +3679,115 @@ function pfoAddCoin(){
   on('pfoRst', 'click', () => { const have = new Set(PFO.profiles.map(p => p.name)); PFO_START().forEach(p => { if (!have.has(p.name)) PFO.profiles.push(p); else PFO.profiles[PFO.profiles.findIndex(q => q.name === p.name)] = p; }); pfoSave(); pfoRender(); pfoLoad(); });
   on('pfoTv', 'click', () => tvCopy(pfoCur().holdings.map(h => { const u = pfoRow(h.base); return u ? u.sym : null; }).filter(Boolean)));
   on('pfoCsv', 'click', () => { const p = pfoCur(), sum = p.holdings.reduce((a, h) => a + h.w, 0) || 1; csvDownload(`portfolio-${p.name.replace(/\W+/g, '-')}.csv`, ['coin', 'weight_pct', 'amount_usd', 'price'], p.holdings.map(h => { const u = pfoRow(h.base); return [h.base, h.w, (PFO.cap * h.w / sum).toFixed(2), u ? u.price : '']; })); });
+})();
+
+/* ---------- Targets: scenario price targets from total market cap, share of it and supply ---------- */
+const TGT = {cfg: {q: 'VVV', mo: 12, tgt: null, sc: null}, d: null, loading: false, t: 0};
+try { Object.assign(TGT.cfg, JSON.parse(localStorage.getItem('onslaught-tgt') || '{}')); } catch {}
+const tgtSave = () => { try { localStorage.setItem('onslaught-tgt', JSON.stringify(TGT.cfg)); } catch {} };
+const tgtM = v => !Number.isFinite(v) ? '—' : v >= 1e12 ? '$' + (v / 1e12).toFixed(2) + 'T' : v >= 1e9 ? '$' + (v / 1e9).toFixed(2) + 'B' : v >= 1e6 ? '$' + (v / 1e6).toFixed(1) + 'M' : '$' + Math.round(v).toLocaleString('en-US');
+const tgtS = (v, d = 0) => !Number.isFinite(v) ? '—' : (v > 0 ? '+' : '') + v.toFixed(d) + '%';
+const tgtSh = v => !Number.isFinite(v) ? '—' : (v >= 1 ? v.toFixed(2) : v.toPrecision(2)) + '%';
+const tgtSt = t => { const e = $('tgtSt'); if (e) e.textContent = t || ''; };
+const tgtPct = (a, p) => { const s = a.filter(Number.isFinite).sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.max(0, Math.round(p * (s.length - 1))))] : null; };
+async function tgtResolve(q){
+  q = q.trim(); if (!q) throw new Error('Type a coin symbol, name or CoinGecko id.');
+  const key = 'tgt:id:' + q.toLowerCase(), ck = await Cache.get(key).catch(() => null);
+  if (ck && Date.now() - ck.t < 864e5) return ck.v;
+  const r = (await cgJSON('/search?query=' + encodeURIComponent(q))).coins || [], ql = q.toLowerCase(), rank = c => c.market_cap_rank || 1e9;
+  const ex = r.filter(c => c.id === ql || c.symbol.toLowerCase() === ql || c.name.toLowerCase() === ql).sort((a, b) => rank(a) - rank(b));
+  const pick = ex[0] || r.slice().sort((a, b) => rank(a) - rank(b))[0];
+  if (!pick) throw new Error(`No coin found for "${q}".`);
+  const v = {id: pick.id, name: pick.name, symbol: pick.symbol.toUpperCase()}; await Cache.set(key, {t: Date.now(), v}); return v;
+}
+function tgtDerive(d){
+  const price = d.price, circ = d.circ > 0 ? d.circ : d.mcap / price, mcap = d.mcap > 0 ? d.mcap : price * circ;
+  if (!(price > 0) || !(circ > 0) || !(mcap > 0)) throw new Error('CoinGecko has no price, supply or market cap for this coin.');
+  const share = mcap / d.total * 100, day = t => Math.floor(t / 864e5);
+  const sup = (d.mcaps || []).map((m, i) => { const p = d.prices && d.prices[i]; return m && p && m[1] > 0 && p[1] > 0 ? [m[0], m[1] / p[1]] : null; }).filter(Boolean);
+  let g90 = null; const t90 = Date.now() - 90 * 864e5, old = sup.length ? sup.reduce((b, x) => Math.abs(x[0] - t90) < Math.abs(b[0] - t90) ? x : b) : null;
+  if (old && Math.abs(old[0] - t90) < 6 * 864e5 && old[1] > 0) g90 = (Math.pow(circ / old[1], 365 / 90) - 1) * 100;
+  const tot = new Map(); const ser = S.macro && S.macro.series;
+  if (ser) for (const x of ser) tot.set(day(x.t), x.total);
+  const shares = [], totals = ser ? ser.slice(-365).map(x => x.total) : [];
+  if (ser) for (const m of d.mcaps || []) { const T = tot.get(day(m[0])); if (T > 0 && m[1] > 0) shares.push(m[1] / T * 100); }
+  const out = {...d, price, circ, mcap, share, g90, shareLo: tgtPct(shares, .1), shareHi: tgtPct(shares, .9), totLo: tgtPct(totals, .1), totHi: tgtPct(totals, .9), nShares: shares.length};
+  out.defs = {
+    bear: {dT: out.totLo ? Math.round((out.totLo / d.total - 1) * 100) : -30, dS: out.shareLo ? Math.round((out.shareLo / share - 1) * 100) : -25},
+    base: {dT: 0, dS: 0},
+    bull: {dT: out.totHi ? Math.round((out.totHi / d.total - 1) * 100) : 60, dS: out.shareHi ? Math.round((out.shareHi / share - 1) * 100) : 40}};
+  const g = g90 != null ? Math.round(g90 * 10) / 10 : 0; for (const k of ['bear', 'base', 'bull']) out.defs[k].g = g;
+  return out;
+}
+const tgtSc = () => { const D = TGT.d, S0 = TGT.cfg.sc && TGT.cfg.sc.id === D.id ? TGT.cfg.sc.v : {}; const o = {}; for (const k of ['bear', 'base', 'bull']) o[k] = {...D.defs[k], ...(S0[k] || {})}; return o; };
+function tgtCalc(D, s, yrs){
+  const sup = D.circ * Math.pow(1 + s.g / 100, yrs), price = D.total * (1 + s.dT / 100) * (D.share / 100) * (1 + s.dS / 100) / sup;
+  const fd = D.max || D.tot || null;
+  return {price, vs: (price / D.price - 1) * 100, mcap: price * sup, fdv: fd ? price * fd : null, sup};
+}
+function tgtRender(){
+  const D = TGT.d, box = $('tgtBody'); if (!D){ box.innerHTML = ''; return; }
+  const sc = tgtSc(), yrs = TGT.cfg.mo / 12, R = {}; for (const k in sc) R[k] = tgtCalc(D, sc[k], yrs);
+  const inp = (k, f, step) => `<input type="number" step="${step}" data-s="${k}" data-f="${f}" value="${sc[k][f]}" style="width:78px;text-align:right" aria-label="${k} ${f}">`;
+  const td = (k, fn) => ['bear', 'base', 'bull'].map(x => `<td style="text-align:right">${fn(x)}</td>`).join('');
+  const tg = TGT.cfg.tgt > 0 ? TGT.cfg.tgt : D.price * 2, B = sc.base, supB = D.circ * Math.pow(1 + B.g / 100, yrs);
+  const needT = tg * supB / (D.share / 100 * (1 + B.dS / 100)), needS = tg * supB / (D.total * (1 + B.dT / 100)) * 100;
+  const tHi = D.totHi && S.macro ? D.totHi : null;
+  box.innerHTML = `<div class="panel"><div class="mu" style="margin-bottom:8px"><b>${esc(D.name)}</b> (${esc(D.symbol)}${D.rank ? ' · rank #' + D.rank : ''}) · CoinGecko id <code>${esc(D.id)}</code> · type another id in the box if this is the wrong coin</div>
+    <div class="row" style="gap:18px;font-size:13px"><span>Price <b>$${fmtPrice(D.price)}</b></span><span>Market cap <b>${tgtM(D.mcap)}</b></span><span>Circulating <b>${D.circ.toLocaleString('en-US', {maximumFractionDigits: 0})}</b></span><span>FDV <b>${tgtM(D.fdv || (D.max || D.tot ? D.price * (D.max || D.tot) : null))}</b></span><span>Total crypto <b>${tgtM(D.total)}</b></span><span>Share of total <b>${tgtSh(D.share)}</b></span></div></div>
+  <div class="panel"><div style="overflow:auto"><table class="pftbl" style="width:100%"><thead><tr><th></th><th style="text-align:right">Bear</th><th style="text-align:right">Base</th><th style="text-align:right">Bull</th></tr></thead><tbody>
+    <tr><td>Total crypto market cap, % change</td>${td('', x => inp(x, 'dT', 1))}</tr>
+    <tr><td>Share of the total, % change</td>${td('', x => inp(x, 'dS', 1))}</tr>
+    <tr><td>Net supply growth, % per year</td>${td('', x => inp(x, 'g', 0.5))}</tr>
+    <tr style="font-weight:500"><td>Target price in ${TGT.cfg.mo} months</td>${td('', x => '$' + fmtPrice(R[x].price))}</tr>
+    <tr><td class="mu">vs today</td>${td('', x => `<span class="${cls(R[x].vs)}">${tgtS(R[x].vs)}</span>`)}</tr>
+    <tr><td class="mu">Implied market cap</td>${td('', x => tgtM(R[x].mcap))}</tr>
+    <tr><td class="mu">Implied FDV (today's total supply)</td>${td('', x => tgtM(R[x].fdv))}</tr></tbody></table></div>
+    <div class="mu" style="margin-top:8px;font-size:12px">${D.nShares ? `Bear and bull start at a typical bad and good day of the last year: the 10th and 90th percentile of the total market cap (${tgtM(D.totLo)} to ${tgtM(D.totHi)}) and of ${esc(D.symbol)}'s share (${tgtSh(D.shareLo)} to ${tgtSh(D.shareHi)}). ` : 'Open the Macro tab once to load a year of total market cap; until then bear and bull start at -30% / +60% on the total and -25% / +40% on the share. '}${D.g90 != null ? `Supply growth starts at the last 90 days annualised (${tgtS(D.g90, 1)}); change it if emissions or burns are about to change.` : 'No supply history was found, so supply growth starts at 0%.'} All starting values are editable.</div></div>
+  <div class="panel"><b>What must happen</b> <span class="mu">(uses the Base column for the other inputs)</span>
+    <div class="row" style="gap:10px;margin-top:8px;font-size:13px"><span>For a price of $</span><input id="tgtTg" type="number" step="any" value="${+tg.toPrecision(4)}" style="width:110px"><span class="${cls(tg / D.price - 1)}">${tgtS((tg / D.price - 1) * 100)} vs today</span></div>
+    <ul style="margin:8px 0 0 18px;font-size:13px;line-height:1.7"><li>the total crypto market cap needs to be <b>${tgtM(needT)}</b> (${tgtS((needT / D.total - 1) * 100)} vs today${tHi ? `; the 90th percentile of the last year was ${tgtM(tHi)}` : ''}), or</li>
+    <li>${esc(D.symbol)}'s share of the total needs to reach <b>${tgtSh(needS)}</b> (${(needS / D.share).toFixed(2)}× today's ${tgtSh(D.share)}${D.shareHi ? `; the 90th percentile of the last year was ${tgtSh(D.shareHi)}` : ''}).</li></ul></div>
+  <div class="row" style="gap:8px"><button id="tgtCp">Copy summary</button><span class="mu" style="font-size:12px">Scenario arithmetic from your assumptions, not a forecast. Data: CoinGecko${S.macro ? ' and the Macro tab' : ''}, ${new Date(TGT.t).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', hourCycle: 'h23'})}.</span></div>`;
+}
+function tgtSummary(){
+  const D = TGT.d; if (!D) return ''; const sc = tgtSc(), yrs = TGT.cfg.mo / 12, f = k => tgtCalc(D, sc[k], yrs);
+  return `${D.symbol} scenarios, ${TGT.cfg.mo} months (price now $${fmtPrice(D.price)}, share of total ${tgtSh(D.share)}):\n` + ['bear', 'base', 'bull'].map(k => `${k[0].toUpperCase() + k.slice(1)}: total market ${tgtS(sc[k].dT)}, share ${tgtS(sc[k].dS)}, supply ${tgtS(sc[k].g, 1)}/yr → $${fmtPrice(f(k).price)} (${tgtS(f(k).vs)})`).join('\n') + '\nScenario arithmetic, not a forecast or financial advice. Onslaught Screener';
+}
+async function tgtGo(){
+  if (TGT.loading) return; TGT.loading = true; $('tgtGo').disabled = true;
+  try {
+    const q = $('tgtQ').value.trim() || TGT.cfg.q; tgtSt('Finding the coin…'); const c = await tgtResolve(q);
+    let d; const ck = await Cache.get('tgt:coin:' + c.id).catch(() => null);
+    if (ck && Date.now() - ck.t < 18e5) d = ck.v; else {
+      tgtSt('Loading market data…'); const j = await cgJSON(`/coins/${encodeURIComponent(c.id)}?localization=false&tickers=false&community_data=false&developer_data=false&sparkline=false`), m = j.market_data || {};
+      tgtSt('Loading a year of history…'); const h = await cgJSON(`/coins/${encodeURIComponent(c.id)}/market_chart?vs_currency=usd&days=365&interval=daily`);
+      d = {id: c.id, name: j.name || c.name, symbol: String(j.symbol || c.symbol).toUpperCase(), price: m.current_price && m.current_price.usd, mcap: m.market_cap && m.market_cap.usd, fdv: m.fully_diluted_valuation && m.fully_diluted_valuation.usd,
+        circ: m.circulating_supply, tot: m.total_supply, max: m.max_supply, rank: m.market_cap_rank, prices: h.prices, mcaps: h.market_caps};
+      await Cache.set('tgt:coin:' + c.id, {t: Date.now(), v: d});
+    }
+    let total = S.macro && S.macro.cg && Date.now() - S.macro.t < 36e5 ? S.macro.cg.total : null;
+    if (!total){ const gk = await Cache.get('tgt:glob').catch(() => null); if (gk && Date.now() - gk.t < 6e5) total = gk.v; else { tgtSt('Loading the total market cap…'); total = (await cgJSON('/global')).data.total_market_cap.usd; await Cache.set('tgt:glob', {t: Date.now(), v: total}); } }
+    TGT.d = tgtDerive({...d, total}); TGT.t = Date.now(); TGT.cfg.q = q; tgtSave(); tgtRender(); tgtSt('');
+  } catch(e){ tgtSt(e && e.message || String(e)); }
+  TGT.loading = false; $('tgtGo').disabled = false;
+}
+function tgtEnter(){ $('tgtQ').value = TGT.cfg.q; $('tgtMo').value = TGT.cfg.mo; if (!TGT.d && !TGT.loading) tgtGo(); else tgtRender(); }
+(function tgtWire(){
+  const on = (id, ev, f) => { const e = $(id); if (e) e.addEventListener(ev, f); };
+  on('tgtGo', 'click', tgtGo); on('tgtQ', 'keydown', e => { if (e.key === 'Enter') tgtGo(); });
+  on('tgtMo', 'change', e => { TGT.cfg.mo = +e.target.value; tgtSave(); tgtRender(); });
+  const body = $('tgtBody'); if (!body) return;
+  body.addEventListener('change', e => {
+    const t = e.target; if (!TGT.d) return;
+    if (t.id === 'tgtTg'){ TGT.cfg.tgt = +t.value > 0 ? +t.value : null; tgtSave(); tgtRender(); return; }
+    if (t.dataset && t.dataset.s){ const v = parseFloat(t.value); if (!Number.isFinite(v)) { tgtRender(); return; }
+      if (!TGT.cfg.sc || TGT.cfg.sc.id !== TGT.d.id) TGT.cfg.sc = {id: TGT.d.id, v: {}};
+      (TGT.cfg.sc.v[t.dataset.s] ||= {})[t.dataset.f] = Math.max(t.dataset.f === 'g' ? -90 : -99, Math.min(t.dataset.f === 'g' ? 500 : 5000, v)); tgtSave(); tgtRender(); }
+  });
+  body.addEventListener('click', async e => { if (e.target.id !== 'tgtCp') return; const txt = tgtSummary();
+    try { await navigator.clipboard.writeText(txt); } catch { const ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch {} ta.remove(); }
+    toast('Summary copied', 'Paste it into your chat.'); });
 })();
 
 /* ---------- Sector Flow ---------- */
@@ -6900,7 +7029,7 @@ $('secBody').onclick = e => { if (e.target.closest('a')) return; const coin = e.
   if (coin){ if (S.rows.find(r => r.sym === coin.dataset.coin)) openDrawer(coin.dataset.coin); else toast('Run a Crypto Scanner scan that includes this coin to open its trade plan.'); return; }
   const tr = e.target.closest('[data-sec]'); if (!tr) return; const k = tr.dataset.sec; SEC.open.has(k) ? SEC.open.delete(k) : SEC.open.add(k); renderSectors(); };
 $('secBars').onclick = e => { const b = e.target.closest('[data-sec]'); if (!b) return; SEC.open.add(b.dataset.sec); renderSectors(); document.querySelector(`#secBody tr[data-sec="${b.dataset.sec}"]`)?.scrollIntoView({block: 'center', behavior: 'smooth'}); };
-try { const v = localStorage.getItem('onslaught-view'); if (v === 'sectors' || v === 'journal' || v === 'map' || v === 'liq' || v === 'pos' || v === 'ma' || v === 'port' || v === 'macro' || v === 'div' || v === 'ta') setView(v); } catch {}
+try { const v = localStorage.getItem('onslaught-view'); if (v === 'sectors' || v === 'journal' || v === 'map' || v === 'liq' || v === 'pos' || v === 'ma' || v === 'port' || v === 'tgt' || v === 'macro' || v === 'div' || v === 'ta') setView(v); } catch {}
 $('alertBtn').onclick = toggleAlerts; paintAlertBtn();
 for (const id of ['starOnly','pinStar']) $(id).onchange = () => { saveSettings(); render(); };
 for (const id of ['alertWhat','alertStar','alertSound']) $(id).onchange = saveSettings;
@@ -7184,7 +7313,7 @@ async function applyHash(){
   const h = new URLSearchParams(location.hash.replace(/^#/, '')); if (!h.has('t') && !h.has('c')) return;
   history.replaceState(null, '', location.pathname + location.search);
   const t = h.get('t'), tf = h.get('tf'), c = (h.get('c') || '').toUpperCase(), d = +h.get('d') < 0 ? -1 : 1;
-  if (['trend', 'map', 'sectors', 'macro', 'div', 'ta', 'liq', 'pos', 'ma', 'journal', 'port'].includes(t) && !(t === 'ta' && /^[A-Z0-9]{3,20}USDT$/.test(c))) setView(t);
+  if (['trend', 'map', 'sectors', 'macro', 'div', 'ta', 'liq', 'pos', 'ma', 'journal', 'port', 'tgt'].includes(t) && !(t === 'ta' && /^[A-Z0-9]{3,20}USDT$/.test(c))) setView(t);
   if (t === 'ta' && /^[A-Z0-9]{3,20}USDT$/.test(c)){ anaOpen(c, tf); return; }
   if (TFS.includes(tf) && tf !== S.tf) $('tfSeg').querySelector(`[data-v="${tf}"]`)?.click();
   if (/^[A-Z0-9]{3,20}USDT$/.test(c)){
@@ -7820,6 +7949,15 @@ journal: ['Como funciona o journal', `<ul>
 <li>Só regista o que foi analisado nos teus scans: se o screener estiver fechado, os sinais desse período perdem-se. Deixa o auto-refresh ligado para construir a amostra mais depressa. Os dados ficam neste browser; usa Backup / Restore para os mover.</li>
 
 <li><b>Sinais contra um controlo aleatório</b>: por cada novo sinal o diário segue também uma moeda aleatória na mesma vela e lado sem sinal, com o mesmo stop e alvo. O cartão compara os dois por momento e diz se a diferença está dentro do ruído; avalia depois de cerca de 150 momentos emparelhados. O diário guarda agora até 12 000 entradas.</li>
+</ul>`],
+tgt: ['Como ler o separador Targets', `<ul>
+<li><b>A fórmula.</b> Preço-alvo = market cap total cripto × a quota da moeda nesse total ÷ oferta circulante no fim do horizonte. Cada coluna altera as três variáveis em percentagem face a hoje.</li>
+<li>A <b>quota do total</b> é o palpite mais fraco: é o market cap da moeda a dividir pelo do mercado todo. A nota por baixo da tabela mostra o intervalo do último ano para perceber se um palpite é realista.</li>
+<li>O <b>crescimento líquido da oferta</b> é emissões menos burns, por ano. Começa nos últimos 90 dias anualizados. Se as emissões estão a baixar ou há burns, o passado exagera o futuro, por isso edite. O FDV usa a oferta total ou máxima de hoje.</li>
+<li><b>What must happen</b> inverte a conta: para um preço que tenha em mente, o market cap total necessário (com a quota como no Base) ou a quota necessária (com o total como no Base).</li>
+<li>Bear e bull começam num dia mau e num dia bom típicos do último ano (percentis 10 e 90). Isso precisa do histórico do separador Macro; caso contrário usam valores fixos. Todos os valores são editáveis e as edições ficam guardadas por moeda.</li>
+<li>Os dados vêm do serviço gratuito da CoinGecko, que é lento e limitado: a primeira carga pode demorar até meio minuto. Use o id da CoinGecko se um símbolo escolher a moeda errada.</li>
+<li>É aritmética de cenários com os seus pressupostos, não uma previsão nem aconselhamento financeiro.</li>
 </ul>`],
 port: ['Como ler o separador Portfolios', `<ul>
 <li>Um perfil é uma lista de moedas com pesos. Há três exemplos iniciais (conservador, equilibrado, agressivo); edite-os, crie os seus ou duplique um para comparar variantes. Ficam guardados só neste browser.</li>
