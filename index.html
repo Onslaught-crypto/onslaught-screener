@@ -1047,7 +1047,7 @@ footer{color:var(--muted);font-size:12px;margin-top:12px}
   <div id="viewTgt" hidden>
     <div class="panel" style="border-left:3px solid var(--warn)"><b>Scenario arithmetic, not a forecast or advice.</b> <span class="mu">Price = total crypto market cap × the coin's share of it ÷ its future circulating supply. The result is only as good as the three assumptions you set.</span></div>
     <div class="panel"><div class="row" style="gap:10px;flex-wrap:wrap;align-items:center">
-      <label>Coin <input id="tgtQ" placeholder="VVV, venice-token…" style="width:170px"></label>
+      <label>Coin <input id="tgtQ" placeholder="Symbol, name or CoinGecko id" style="width:170px"></label>
       <label>Horizon <select id="tgtMo"><option value="6">6 months</option><option value="12" selected>12 months</option><option value="24">24 months</option></select></label>
       <button id="tgtGo" class="primary">Load</button><span id="tgtSt" class="mu"></span>
     </div></div>
@@ -3682,7 +3682,7 @@ function pfoAddCoin(){
 })();
 
 /* ---------- Targets: scenario price targets from total market cap, share of it and supply ---------- */
-const TGT = {cfg: {q: 'VVV', mo: 12, tgt: null, sc: null}, d: null, loading: false, t: 0};
+const TGT = {cfg: {q: '', mo: 12, tgt: null, sc: null}, d: null, loading: false, t: 0};
 try { Object.assign(TGT.cfg, JSON.parse(localStorage.getItem('onslaught-tgt') || '{}')); } catch {}
 const tgtSave = () => { try { localStorage.setItem('onslaught-tgt', JSON.stringify(TGT.cfg)); } catch {} };
 const tgtM = v => !Number.isFinite(v) ? '—' : v >= 1e12 ? '$' + (v / 1e12).toFixed(2) + 'T' : v >= 1e9 ? '$' + (v / 1e9).toFixed(2) + 'B' : v >= 1e6 ? '$' + (v / 1e6).toFixed(1) + 'M' : '$' + Math.round(v).toLocaleString('en-US');
@@ -3713,9 +3713,9 @@ function tgtDerive(d){
   if (ser) for (const m of d.mcaps || []) { const T = tot.get(day(m[0])); if (T > 0 && m[1] > 0) shares.push(m[1] / T * 100); }
   const out = {...d, price, circ, mcap, share, g90, shareLo: tgtPct(shares, .1), shareHi: tgtPct(shares, .9), totLo: tgtPct(totals, .1), totHi: tgtPct(totals, .9), nShares: shares.length};
   out.defs = {
-    bear: {dT: out.totLo ? Math.round((out.totLo / d.total - 1) * 100) : -30, dS: out.shareLo ? Math.round((out.shareLo / share - 1) * 100) : -25},
+    bear: {dT: out.totLo ? Math.min(0, Math.round((out.totLo / d.total - 1) * 100)) : -30, dS: out.shareLo ? Math.min(0, Math.round((out.shareLo / share - 1) * 100)) : -25},
     base: {dT: 0, dS: 0},
-    bull: {dT: out.totHi ? Math.round((out.totHi / d.total - 1) * 100) : 60, dS: out.shareHi ? Math.round((out.shareHi / share - 1) * 100) : 40}};
+    bull: {dT: out.totHi ? Math.max(0, Math.round((out.totHi / d.total - 1) * 100)) : 60, dS: out.shareHi ? Math.max(0, Math.round((out.shareHi / share - 1) * 100)) : 40}};   // bear is never above today's value and bull never below it, even when today is outside the last year's typical range
   const g = g90 != null ? Math.round(g90 * 10) / 10 : 0; for (const k of ['bear', 'base', 'bull']) out.defs[k].g = g;
   return out;
 }
@@ -3743,7 +3743,7 @@ function tgtRender(){
     <tr><td class="mu">vs today</td>${td('', x => `<span class="${cls(R[x].vs)}">${tgtS(R[x].vs)}</span>`)}</tr>
     <tr><td class="mu">Implied market cap</td>${td('', x => tgtM(R[x].mcap))}</tr>
     <tr><td class="mu">Implied FDV (today's total supply)</td>${td('', x => tgtM(R[x].fdv))}</tr></tbody></table></div>
-    <div class="mu" style="margin-top:8px;font-size:12px">${D.nShares ? `Bear and bull start at a typical bad and good day of the last year: the 10th and 90th percentile of the total market cap (${tgtM(D.totLo)} to ${tgtM(D.totHi)}) and of ${esc(D.symbol)}'s share (${tgtSh(D.shareLo)} to ${tgtSh(D.shareHi)}). ` : 'Open the Macro tab once to load a year of total market cap; until then bear and bull start at -30% / +60% on the total and -25% / +40% on the share. '}${D.g90 != null ? `Supply growth starts at the last 90 days annualised (${tgtS(D.g90, 1)}); change it if emissions or burns are about to change.` : 'No supply history was found, so supply growth starts at 0%.'} All starting values are editable.</div></div>
+    <div class="mu" style="margin-top:8px;font-size:12px">${D.nShares ? `Bear and bull start at a typical bad and good day of the last year, but never on the wrong side of today: the 10th and 90th percentile of the total market cap (${tgtM(D.totLo)} to ${tgtM(D.totHi)}) and of ${esc(D.symbol)}'s share (${tgtSh(D.shareLo)} to ${tgtSh(D.shareHi)}). ` : 'Open the Macro tab once to load a year of total market cap; until then bear and bull start at -30% / +60% on the total and -25% / +40% on the share. '}${D.g90 != null ? `Supply growth starts at the last 90 days annualised (${tgtS(D.g90, 1)}); change it if emissions or burns are about to change.` : 'No supply history was found, so supply growth starts at 0%.'} All starting values are editable.</div></div>
   <div class="panel"><b>What must happen</b> <span class="mu">(uses the Base column for the other inputs)</span>
     <div class="row" style="gap:10px;margin-top:8px;font-size:13px"><span>For a price of $</span><input id="tgtTg" type="number" step="any" value="${+tg.toPrecision(4)}" style="width:110px"><span class="${cls(tg / D.price - 1)}">${tgtS((tg / D.price - 1) * 100)} vs today</span></div>
     <ul style="margin:8px 0 0 18px;font-size:13px;line-height:1.7"><li>the total crypto market cap needs to be <b>${tgtM(needT)}</b> (${tgtS((needT / D.total - 1) * 100)} vs today${tHi ? `; the 90th percentile of the last year was ${tgtM(tHi)}` : ''}), or</li>
@@ -3757,7 +3757,7 @@ function tgtSummary(){
 async function tgtGo(){
   if (TGT.loading) return; TGT.loading = true; $('tgtGo').disabled = true;
   try {
-    const q = $('tgtQ').value.trim() || TGT.cfg.q; tgtSt('Finding the coin…'); const c = await tgtResolve(q);
+    const q = $('tgtQ').value.trim(); if (!q){ tgtSt('Type a coin symbol, name or CoinGecko id.'); TGT.loading = false; $('tgtGo').disabled = false; return; } tgtSt('Finding the coin…'); const c = await tgtResolve(q);
     let d; const ck = await Cache.get('tgt:coin:' + c.id).catch(() => null);
     if (ck && Date.now() - ck.t < 18e5) d = ck.v; else {
       tgtSt('Loading market data…'); const j = await cgJSON(`/coins/${encodeURIComponent(c.id)}?localization=false&tickers=false&community_data=false&developer_data=false&sparkline=false`), m = j.market_data || {};
@@ -3772,7 +3772,7 @@ async function tgtGo(){
   } catch(e){ tgtSt(e && e.message || String(e)); }
   TGT.loading = false; $('tgtGo').disabled = false;
 }
-function tgtEnter(){ $('tgtQ').value = TGT.cfg.q; $('tgtMo').value = TGT.cfg.mo; if (!TGT.d && !TGT.loading) tgtGo(); else tgtRender(); }
+function tgtEnter(){ $('tgtQ').value = TGT.cfg.q; $('tgtMo').value = TGT.cfg.mo; if (TGT.d) tgtRender(); else if (!TGT.loading) $('tgtBody').innerHTML = '<div class="panel dload" style="height:110px">Type a coin above and press Load.</div>'; }
 (function tgtWire(){
   const on = (id, ev, f) => { const e = $(id); if (e) e.addEventListener(ev, f); };
   on('tgtGo', 'click', tgtGo); on('tgtQ', 'keydown', e => { if (e.key === 'Enter') tgtGo(); });
@@ -4709,7 +4709,7 @@ function macroTiming(series, key, H){
   });
   return {rows, base, n: days.length, H};
 }
-function macStatus(t){ const e = $('macStatus'); if (e) e.textContent = t || ''; }
+function macStatus(t){ const e = $('macStatus'); if (e) e.textContent = t || ''; if (typeof TGT !== 'undefined' && TGT.loading && t) tgtSt(t + ' (CoinGecko free limit: this can take a minute or two)'); }
 let cgChain = Promise.resolve(), cgLast = 0;
 const cgKey = () => '';   // keyless CoinGecko API; requests are spaced so they stay within its free limit
 function cgJSON(path, tries = 4){
